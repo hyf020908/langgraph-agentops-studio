@@ -77,6 +77,11 @@ export default function App() {
         }
         setHealth(healthResponse);
         setProviders(providerResponse);
+        const saved = new URL(window.location.href).searchParams.get("run");
+        if (saved && pollingGeneration.current === 0) {
+          const snapshot = await apiClient.getRun(saved);
+          if (isActive && pollingGeneration.current === 0) setRun(snapshot);
+        }
       } catch (loadError) {
         if (isActive) {
           setError(messageFromError(loadError));
@@ -153,6 +158,9 @@ export default function App() {
         return response;
       }
       setRun(response);
+      const url = new URL(window.location.href);
+      url.searchParams.set("run", taskId);
+      window.history.replaceState(null, "", url);
       expectedJobId = response.queue_job_id ?? null;
       return await new Promise<RunResponse>((resolve, reject) => {
         finishQueued = resolve;

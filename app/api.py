@@ -22,6 +22,8 @@ from dotenv import load_dotenv
 from starlette.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from services.concurrency import CapacityExceeded, RunConflictError
+from services.web_search import SearchRequestError
+from services.llm import InvalidModelJSON
 from services.resilience import ProviderUnavailable
 from services.broker import queue_enabled
 from services.jobs import JobStore
@@ -131,6 +133,8 @@ async def admission_and_trace(request, call_next):
 
 
 def api_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, (InvalidModelJSON, SearchRequestError)):
+        return HTTPException(status_code=502, detail=str(exc))
     if isinstance(exc, MCPError):
         return HTTPException(status_code=exc.status_code, detail=str(exc))
     if isinstance(exc, RunNotFoundError):
@@ -204,6 +208,7 @@ def _create_run(request: RunRequest, response: Response) -> RunResponse:
             return RunResponse(task_id=task_id, status="queued", queue_status="queued", queue_job_id=job["id"], approval_required=False)
         runner = get_runner()
         options = {"collaboration": request.collaboration} if request.collaboration is not None else {}
+        options.update({key: True for key in ("review_plan", "verify_claims") if getattr(request, key)})
         state, interrupt_payload = runner.start(
             task=request.task,
             task_id=request.task_id,

@@ -29,6 +29,7 @@ from schemas.models import (
     ToolCallRecord,
     TraceEvent,
 )
+from services.claim_checks import format_checks
 from schemas.state import AgentState
 from services.serialization import to_jsonable
 
@@ -239,6 +240,7 @@ def render_final_report(state: AgentState) -> str:
         f"## Recommendation\n{recommendation_block}\n\n"
         f"## Governance Evaluation\n{governance_block}\n\n"
         f"## Findings\n{finding_lines}\n\n"
+        f"{format_checks(state.get('claim_checks', []))}"
         f"## Evidence Coverage\n{coverage_block}\n\n"
         f"## Evidence Relations\n{relations_block}\n\n"
         f"## Evidence Ledger\n{evidence_lines}\n\n"
@@ -388,6 +390,7 @@ def build_run_artifact(state: AgentState) -> dict[str, Any]:
             "plan": state.get("plan", []),
             "collaboration": state.get("collaboration"),
             "collaboration_results": state.get("collaboration_results", []),
+            "claim_checks": state.get("claim_checks", []),
             "coverage_record": state.get("coverage_record"),
             "evidence_assessments": state.get("evidence_assessments", []),
             "evidence_conflicts": state.get("evidence_conflicts", []),

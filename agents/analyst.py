@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage
 
 from schemas.models import FindingRecord
 from schemas.collaboration import SpecialistResult
+from services.claim_checks import verify, format_checks
 from services.llm import ProviderReasoningEngine, drain_model_call_history
 from services.runtime import AgentRuntime
 from tools.factory import ToolRegistry, drain_tool_call_history
@@ -90,6 +91,10 @@ def build_analyst_node(runtime: AgentRuntime, tools: ToolRegistry):
                 "governance_evaluation": governance.model_dump(),
             },
         )
+        checks = []
+        if state.get("verify_claims"):
+            claims = [item.insight for item in findings] + [recommendation.rationale]
+            checks = verify(claims, state.get("retrieved_sources", []), runtime.reasoning.check_claims)
         model_calls = drain_model_call_history(runtime.reasoning)
         tool_calls = drain_tool_call_history(tools)
 
@@ -110,7 +115,8 @@ def build_analyst_node(runtime: AgentRuntime, tools: ToolRegistry):
             "findings": [FindingRecord.model_validate(item) for item in findings],
             "recommendation": recommendation,
             "governance_evaluation": governance,
-            "draft_report": report_payload["draft_report"],
+            "claim_checks": checks,
+            "draft_report": report_payload["draft_report"] + format_checks(checks),
             "human_approval_required": governance.requires_human_review,
             "status": "draft_ready",
             "sender": "analyst_agent",

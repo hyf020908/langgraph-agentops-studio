@@ -121,8 +121,8 @@ class ProviderHandler(BaseHTTPRequestHandler):
         pass
 
 
-@pytest.fixture
-def live_api(tmp_path):
+@pytest.fixture(params=["openai", "openai_compatible"])
+def live_api(tmp_path, request):
     database = tmp_path / "database.sqlite"
     with closing(sqlite3.connect(database)) as conn:
         conn.execute("CREATE TABLE records (name TEXT, details TEXT)")
@@ -145,12 +145,12 @@ def live_api(tmp_path):
         "OUTPUT_ROOT": str(tmp_path / "runs"),
         "CHECKPOINT_MODE": "sqlite",
         "TASK_QUEUE_MODE": "inline",
-        "LLM_PROVIDER": "openai_compatible",
+        "LLM_PROVIDER": request.param,
         "LLM_MODEL": "local-e2e",
         "LLM_API_KEY": "local-fixture",
         "LLM_BASE_URL": f"http://127.0.0.1:{provider.server_port}/v1",
         "LLM_TIMEOUT": "5",
-        "EMBEDDING_PROVIDER": "openai_compatible",
+        "EMBEDDING_PROVIDER": request.param,
         "EMBEDDING_MODEL": "local-e2e",
         "EMBEDDING_API_KEY": "local-fixture",
         "EMBEDDING_BASE_URL": f"http://127.0.0.1:{provider.server_port}/v1",
@@ -262,11 +262,20 @@ def test_database_collaboration_complete_http_lifecycle(live_api, mode):
             "task": "Assess durable storage reliability",
             "task_id": "e2e-run",
             "auto_approve": False,
+            "review_plan": mode == "parallel",
+            "verify_claims": mode == "parallel",
             "collaboration": {"mode": mode, "agents": agents},
         },
     )
     assert response.status_code == 200, response.text
     result = response.json()
+    if mode == "parallel":
+        assert result["approval_payload"]["stage"] == "plan"
+        assert not result["collaboration_results"]
+        restart()
+        changed = client.post("/runs/e2e-run/continue", json={"approved": False, "rationale": "Check restore time"})
+        assert "Check restore time" in changed.json()["approval_payload"]["queries"][0]
+        result = client.post("/runs/e2e-run/continue", json={"approved": True}).json()
     assert all(
         item["status"] == "success" for item in result["collaboration_results"]
     ), result
@@ -284,6 +293,10 @@ def test_database_collaboration_complete_http_lifecycle(live_api, mode):
         for call in result["tool_call_history"]
     )
     artifact = json.loads((root / "runs" / "e2e-run" / "run_artifact.json").read_text())
+    if mode == "parallel":
+        assert artifact["claim_checks"][0]["status"] == "insufficient"
+        assert "Claim checks" in result["final_report"]
+        assert sum(call["metadata"].get("operation") == "verify_claims" for call in result["model_call_history"]) == 2
     assert len(artifact["collaboration_results"]) == 2
     state = json.loads((root / "runs" / "e2e-run" / "state_snapshot.json").read_text())
     assert any(item["provider"] == "mcp" for item in state["retrieved_sources"])
@@ -306,3 +319,25 @@ def test_database_collaboration_complete_http_lifecycle(live_api, mode):
         and len(reopened["collaboration_results"]) == 2
     )
     assert client.delete("/mcp/servers/sqlite").status_code == 204
+
+
+def test_shared_report_stdio(tmp_path):
+    import asyncio
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    (tmp_path / "run_artifact.json").write_text('{"task_id":"shared","claim_checks":[]}')
+    (tmp_path / "final_report.md").write_text("Exported report")
+
+    async def read():
+        params = StdioServerParameters(command=sys.executable, args=["-m", "app.report_mcp", str(tmp_path)])
+        async with stdio_client(params) as streams, ClientSession(*streams) as session:
+            await session.initialize()
+            tool = (await session.list_tools()).tools[0]
+            uri = tool.meta["ui"]["resourceUri"]
+            assert "ui/initialize" in (await session.read_resource(uri)).contents[0].text
+            assert (await session.call_tool(tool.name, {"task_id": "other"})).isError
+            result = await session.call_tool(tool.name, {"task_id": "shared"})
+            assert result.structuredContent["report"] == "Exported report"
+
+    asyncio.run(read())

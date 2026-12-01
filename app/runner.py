@@ -37,6 +37,8 @@ class WorkflowRunner:
         auto_approve: bool = False,
         task_type: str = "general",
         collaboration: CollaborationConfig | dict | None = None,
+        review_plan: bool = False,
+        verify_claims: bool = False,
     ) -> tuple[dict[str, Any], dict[str, Any] | None]:
         from uuid import uuid4
 
@@ -50,7 +52,7 @@ class WorkflowRunner:
             snapshot = self.graph.get_state({"configurable": {"thread_id": task_id}})
             if getattr(snapshot, "values", None):
                 raise RunConflictError("task_id already exists. Inspect it or use a new task_id.")
-            return self._start(task, task_id, auto_approve, task_type, collaboration)
+            return self._start(task, task_id, auto_approve, task_type, collaboration, review_plan, verify_claims)
 
     def _start(
         self,
@@ -59,15 +61,18 @@ class WorkflowRunner:
         auto_approve: bool = False,
         task_type: str = "general",
         collaboration: CollaborationConfig | None = None,
+        review_plan: bool = False,
+        verify_claims: bool = False,
     ) -> tuple[dict[str, Any], dict[str, Any] | None]:
         # Every run gets a checkpoint thread keyed by `task_id` so interrupts can
         # be resumed later by CLI or API callers.
         state = initial_state(user_request=task, task_id=task_id, task_type=task_type)
+        state.update(review_plan=review_plan, verify_claims=verify_claims)
         state["collaboration"] = collaboration
         config = {"configurable": {"thread_id": state["task_id"]}}
         result = self.graph.invoke(state, config=config)
         interrupt_payload = self._extract_interrupt_payload(result)
-        while interrupt_payload is not None and auto_approve:
+        while interrupt_payload is not None and auto_approve and interrupt_payload.get("stage") != "plan":
             # Auto-approval exists only for local/demo flows; normal production
             # control resumes from the stored checkpoint with a human decision.
             decision = {
@@ -183,6 +188,7 @@ class WorkflowRunner:
             execution_trace=execution_trace,
             tool_call_history=tool_calls,
             model_call_history=model_calls,
+            claim_checks=state.get("claim_checks", []),
             draft_report=draft_report,
             final_report=final_report,
             next_nodes=list(state.get("_next_nodes", [])),

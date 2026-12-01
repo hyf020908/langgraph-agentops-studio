@@ -94,6 +94,12 @@ export function ResultPanel({ run, providers, isLoading }: ResultPanelProps) {
 
       {run && !isLoading && (
         <div className="result-stack">
+          {Boolean(run.claim_checks?.length) && <section><h3>Source excerpts</h3>
+            {run.claim_checks?.map((row, i) => <details key={i}>
+              <summary>{row.status} · {row.claim}</summary>
+              {row.quote ? <blockquote>{row.quote} <cite>{row.source_id}</cite></blockquote> : <p>No verified excerpt.</p>}
+            </details>)}
+          </section>}
           <div className="metric-grid">
             <div className="metric-tile">
               <span>Task ID</span>
@@ -109,12 +115,12 @@ export function ResultPanel({ run, providers, isLoading }: ResultPanelProps) {
             </div>
           </div>
 
-          <article className="report-block report-block--primary">
+          {report && <article className="report-block report-block--primary">
             <span>{reportLabel}</span>
             <MarkdownReport
-              content={report ?? "The backend response did not include a report or review summary for this run."}
+              content={report}
             />
-          </article>
+          </article>}
 
           {run.review_summary && run.review_summary !== report && (
             <article className="report-block">

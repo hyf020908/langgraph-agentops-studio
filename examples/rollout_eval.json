@@ -1,0 +1,5 @@
+{
+  "fact_patterns": ["phased decision|分阶段", "rollback|回滚", "data retention|数据保留"],
+  "relevant_urls": ["https://example.com/policy-guide", "https://example.com/rollout-sequencing"],
+  "k": 3
+}

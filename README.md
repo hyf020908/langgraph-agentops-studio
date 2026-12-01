@@ -4,6 +4,26 @@
 
 LangGraph AgentOps Studio is a LangGraph-native AgentOps workbench for multi-agent research workflows, evidence assessment, recommendation synthesis, policy governance, and auditable artifact export.
 
+## Try a research run
+
+Open the web console using the quick start below. The task form has two optional controls, both off by default.
+
+- **Review plan before research** shows the plan, acceptance criteria and search queries. Choose **Approve** to begin, or **Reject** and describe the change in **Rationale**. You can review the revised plan before any research begins. Keep the page URL to reopen the run. Use SQLite checkpoints to resume after a server restart.
+- **Check findings against sources** checks each research finding and the recommendation rationale. Expand **Source excerpts** to read the quoted passage. The model assesses support or contradiction and the server checks the quote against the supplied source. Missing or invalid quotes count as insufficient evidence. Unresolved claims trigger at most one follow-up search round. Verification uses additional model calls.
+
+API callers can add `"review_plan": true` or `"verify_claims": true` to the existing `POST /runs` body. When `approval_payload.stage` is `plan`, send `{"approved":false,"rationale":"Prioritize local deployment and recovery time"}` to `POST /runs/{task_id}/continue` to revise, or `{"approved":true}` to proceed.
+
+**Compare two runs.** Try the bundled export first. Then copy the labels file, set the expected fact patterns, relevant source URLs and k, and compare two exports for the same task.
+
+```bash
+python -m app.evaluate examples/rollout_eval.json examples/sample_output
+python -m app.evaluate examples/rollout_eval.json runs/baseline runs/candidate
+```
+
+The output includes fact-pattern coverage, source recall in the top k evidence records, the share of claims the judge marked supported, recorded model calls and model time. Check pattern matches against the report when reviewing results. Missing snapshot metrics in the sample appear as `null`. For estimated model cost, add `usd_per_million_tokens` to the labels file, keyed by model name with `input` and `output` prices. Missing usage or prices produce a null estimate.
+
+**Read a report in an MCP client.** Register a stdio server using the absolute path to the project environment’s Python executable and three arguments: `-m`, `app.report_mcp`, and the absolute path to the exported directory you want to share. With the project installed, try `examples/sample_output` and call `get_research_report` with `{"task_id":"demo-run"}`. Each server shares only the selected report. Clients supporting MCP Apps can expand the excerpts in the report view.
+
 ## 🧩 Core Capabilities
 
 - Graph-based orchestration with `StateGraph`, `ToolNode`, `Command`, `interrupt`, and checkpoint-backed resume semantics.
@@ -71,11 +91,6 @@ Configure one embedding provider as well. The runtime initializes the embedding 
 - `EMBEDDING_MODEL`: the text embedding model.
 - `EMBEDDING_API_KEY`: the embedding provider API key.
 - `EMBEDDING_BASE_URL`: required for OpenAI-compatible gateways or custom endpoints; leave empty for the provider default.
-
-For the web frontend, configure:
-
-- Backend `.env`: `CORS_ORIGINS=http://127.0.0.1:5173,http://localhost:5173`.
-- Frontend `web/.env`: `VITE_API_BASE_URL=http://127.0.0.1:8000`.
 
 No remote vector database is required for local development. The default vector store uses embedded Qdrant local storage through `QDRANT_LOCAL_PATH=.qdrant`.
 

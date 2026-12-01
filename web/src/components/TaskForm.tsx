@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { RunRequest, TaskType } from "../api/client";
 
 interface TaskFormProps {
@@ -23,6 +24,8 @@ export function TaskForm({
   onAutoApproveChange,
   onSubmit,
 }: TaskFormProps) {
+  const [reviewPlan, setReviewPlan] = useState(false);
+  const [verifyClaims, setVerifyClaims] = useState(false);
   const canSubmit = task.trim().length > 0 && !isSubmitting;
 
   return (
@@ -34,6 +37,8 @@ export function TaskForm({
           return;
         }
         onSubmit({
+          review_plan: reviewPlan,
+          verify_claims: verifyClaims,
           task: task.trim(),
           task_type: taskType,
           auto_approve: autoApprove,
@@ -84,6 +89,18 @@ export function TaskForm({
         </label>
       </div>
 
+      <div className="research-options">
+        <label className="switch-control switch-control--compact">
+          <input type="checkbox" role="switch" checked={reviewPlan} onChange={e => setReviewPlan(e.target.checked)} />
+          <span className="switch-control__track" aria-hidden="true" />
+          Review plan before research
+        </label>
+        <label className="switch-control switch-control--compact">
+          <input type="checkbox" role="switch" checked={verifyClaims} onChange={e => setVerifyClaims(e.target.checked)} />
+          <span className="switch-control__track" aria-hidden="true" />
+          Check findings against sources
+        </label>
+      </div>
       <button className="primary-button" type="submit" disabled={!canSubmit}>
         {isSubmitting ? "Running..." : "Submit run"}
       </button>

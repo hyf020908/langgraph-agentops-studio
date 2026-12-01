@@ -8,6 +8,7 @@ import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
+from urllib.error import HTTPError
 from urllib import request as urllib_request
 from uuid import NAMESPACE_URL, uuid5
 
@@ -17,6 +18,18 @@ from services.config import Settings
 
 class WebSearchConfigError(RuntimeError):
     pass
+
+
+class SearchRequestError(RuntimeError):
+    """A search provider rejected the request."""
+
+
+def followup_query(claim: str) -> str:
+    text = " ".join(claim.split())
+    if len(text) <= 400:
+        return text
+    prefix = text[:400]
+    return prefix.rsplit(" ", 1)[0] if " " in prefix else prefix
 
 
 class BaseWebSearchProvider(Protocol):
@@ -52,13 +65,16 @@ class TavilySearchProvider:
     def search(self, query: str, max_results: int) -> list[SearchResult]:
         payload = {
             "api_key": self.api_key,
-            "query": query,
+            "query": followup_query(query),
             "max_results": max_results,
             "topic": self.topic,
             "search_depth": self.search_depth,
             "include_raw_content": self.include_raw_content,
         }
-        response = self.requester(self.endpoint, {"Content-Type": "application/json"}, payload)
+        try:
+            response = self.requester(self.endpoint, {"Content-Type": "application/json"}, payload)
+        except HTTPError as exc:
+            raise SearchRequestError(f"Tavily search returned HTTP {exc.code}.") from exc
         now = datetime.now(UTC).isoformat()
         results: list[SearchResult] = []
         for index, item in enumerate(response.get("results", []), start=1):

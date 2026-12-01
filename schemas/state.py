@@ -64,6 +64,10 @@ class AgentState(TypedDict, total=False):
     collaboration_results: Annotated[list[SpecialistResult], append_records]
     mcp_sources: Annotated[list[SearchResult], append_records]
     # Planner-owned fields that define the work the downstream stages execute.
+    review_plan: bool
+    verify_claims: bool
+    claim_checks: list[dict]
+    claim_retry: bool
     plan: list[PlanStep]
     acceptance_criteria: list[str]
     search_queries: list[str]

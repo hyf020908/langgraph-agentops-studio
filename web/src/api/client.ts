@@ -16,6 +16,8 @@ export interface RunRequest {
   task: string;
   task_id?: string;
   task_type: TaskType;
+  review_plan?: boolean;
+  verify_claims?: boolean;
   auto_approve: boolean;
 }
 
@@ -63,6 +65,7 @@ export interface RunResponse {
   status: string;
   next_nodes: string[];
   approval_required: boolean;
+  claim_checks?: { claim: string; status: string; source_id: string | null; quote: string | null }[];
   approval_payload: Record<string, unknown> | null;
   artifact_paths: string[];
   review_summary: string | null;

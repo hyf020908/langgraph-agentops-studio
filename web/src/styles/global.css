@@ -524,6 +524,43 @@ select:disabled {
   outline-offset: 3px;
 }
 
+.research-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-bottom: 12px;
+}
+
+.switch-control--compact {
+  position: relative;
+  display: inline-flex;
+  gap: 7px;
+  min-height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.switch-control--compact .switch-control__track {
+  width: 26px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.switch-control--compact .switch-control__track::after {
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+}
+
+.switch-control--compact input:checked + .switch-control__track::after {
+  transform: translateX(10px);
+}
+
 .switch-control small {
   display: block;
   margin-top: 2px;

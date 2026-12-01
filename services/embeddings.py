@@ -104,9 +104,7 @@ class OpenAIEmbeddingProvider(OpenAICompatibleEmbeddingProvider):
 class DeepSeekEmbeddingProvider(OpenAICompatibleEmbeddingProvider):
     name: str = "deepseek"
 
-    def __post_init__(self) -> None:
-        self.default_base_url = self.default_base_url or "https://api.deepseek.com/v1"
-        super().__post_init__()
+    default_base_url: str | None = "https://api.deepseek.com/v1"
 
 
 def build_embedding_provider(settings: EmbeddingSettings) -> BaseEmbeddingProvider:

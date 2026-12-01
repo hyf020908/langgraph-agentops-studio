@@ -4,6 +4,26 @@
 
 LangGraph AgentOps Studio 是一个基于 LangGraph 原生能力构建的 AgentOps 工作台，用于多智能体研究工作流、证据评估、建议综合、策略治理和可审计工件导出。
 
+## 先试一次
+
+按下方快速启动步骤打开 Web 控制台。提交任务时可以勾选两项，两项默认都关闭。
+
+- **Review plan before research** 会先展示计划、验收标准和检索词。选 **Approve** 开始研究；需要改方向就选 **Reject**，在 **Rationale** 写下修改要求。系统会重新生成计划，等你确认。保留当前页面地址即可重新打开任务。跨服务重启恢复需要 SQLite 检查点。
+- **Check findings against sources** 会核对研究发现和推荐理由。报告的 **Source excerpts** 可展开查看原文。模型判断支持或矛盾后，服务端还会检查引文是否确实出现在该来源。缺少有效引文会标为证据不足，并针对未解决的问题最多补查一轮。核验会增加模型调用。
+
+使用 API 时，在原有 `POST /runs` 请求中加入 `"review_plan": true` 或 `"verify_claims": true`。计划暂停时，返回的 `approval_payload.stage` 为 `plan`。向 `POST /runs/{task_id}/continue` 提交 `{"approved":false,"rationale":"优先比较本地部署和恢复时间"}` 可修改计划，提交 `{"approved":true}` 即可开始。
+
+**比较两次运行。** 先用仓库示例试跑，再将目录换成同一任务的两次导出。复制标注文件，填写预期事实的匹配表达式、相关来源 URL 和 k 值。
+
+```bash
+python -m app.evaluate examples/rollout_eval.json examples/sample_output
+python -m app.evaluate examples/rollout_eval.json runs/baseline runs/candidate
+```
+
+输出包括事实表达式命中率、前 k 条证据的来源召回率、模型判定支持的比例，以及记录到的模型调用数和耗时。表达式命中需要结合原文判断；示例目录缺少快照的指标显示为 `null`。如需估算模型费用，在标注文件加上 `usd_per_million_tokens`，按实际模型名填写 `input` 和 `output` 单价。缺少价格或 token 用量时费用显示为 `null`。
+
+**在 MCP 客户端读报告。** 在支持 stdio 的客户端添加服务器，命令填项目虚拟环境的 Python 绝对路径，参数依次填 `-m`、`app.report_mcp`、要共享的导出目录绝对路径。安装项目后可直接用 `examples/sample_output` 试用，调用 `get_research_report`，传入 `{"task_id":"demo-run"}`。每个服务器只共享启动时选定的报告。在支持 MCP Apps 的客户端还可以展开核验引文。
+
 ## 🧩 核心能力
 
 - 基于图的编排，使用 `StateGraph`、`ToolNode`、`Command`、`interrupt` 和检查点支持的恢复语义。
@@ -71,11 +91,6 @@ cp .env.example .env
 - `EMBEDDING_MODEL`：文本 Embedding 模型。
 - `EMBEDDING_API_KEY`：Embedding Provider API Key。
 - `EMBEDDING_BASE_URL`：使用 OpenAI-compatible 网关或自定义端点时必填；使用 Provider 默认地址时留空。
-
-对于 Web 前端，配置：
-
-- 后端 `.env`：`CORS_ORIGINS=http://127.0.0.1:5173,http://localhost:5173`。
-- 前端 `web/.env`：`VITE_API_BASE_URL=http://127.0.0.1:8000`。
 
 本地开发不需要远程向量数据库。默认向量库通过 `QDRANT_LOCAL_PATH=.qdrant` 使用嵌入式 Qdrant 本地存储。
 

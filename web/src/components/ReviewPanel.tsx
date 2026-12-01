@@ -34,6 +34,13 @@ export function ReviewPanel({ run, isSubmitting, onContinue }: ReviewPanelProps)
         {approvalRequired && <span className="pulse-dot" aria-label="Approval required" />}
       </div>
 
+      {run?.approval_payload?.stage === "plan" && <section>
+        <h3>Research plan</h3>
+        {["plan", "criteria", "queries"].map(key => <div key={key}><strong>{key}</strong><ul>
+          {(Array.isArray(run.approval_payload?.[key]) ? run.approval_payload[key] as string[] : []).map((value, i) => <li key={i}>{value}</li>)}
+        </ul></div>)}
+        <p>Approve to start research. To change the plan, select Reject and describe the changes below.</p>
+      </section>}
       <p className="muted-copy">{approvalHint}</p>
 
       <div className="segmented-control" aria-label="Review decision">

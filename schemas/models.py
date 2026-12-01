@@ -359,6 +359,8 @@ class DecisionRecord(BaseModel):
 
 
 class RunRequest(BaseModel):
+    review_plan: bool = False
+    verify_claims: bool = False
     task: str = Field(min_length=1, max_length=32000, pattern=r"\S")
     task_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
     auto_approve: bool = False
@@ -388,7 +390,15 @@ class IngestResponse(BaseModel):
     message: str | None = None
 
 
+class ClaimCheck(BaseModel):
+    claim: str
+    status: Literal["supported", "contradicted", "insufficient"]
+    source_id: str | None = None
+    quote: str | None = None
+
+
 class RunResponse(BaseModel):
+    claim_checks: list[ClaimCheck] = Field(default_factory=list)
     queue_job_id: str | None = None
     queue_status: Literal["queued", "running", "done", "failed"] | None = None
     task_id: str
